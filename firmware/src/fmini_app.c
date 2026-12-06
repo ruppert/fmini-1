@@ -1052,20 +1052,27 @@ static uint32_t fa_sound_keys(void)
 #define FA_NPG 47u                                        /* the controls of the seven screens (FMG_PAGE: 8+8+9+6+4+4+8; CTRL's VOICES has no CC) */
 #define FA_NCC (FA_NPG + FA_AR_N)                         /* .. and the ARP pop-up's six lines */
 static uint8_t fa_gl;                                     /* 0 closed, 1 the list, 2 MIDI CC, 3 ABOUT */
+#define FA_GL_BT 0u                                       /* GLOBAL's rows: BLUETOOTH ON/OFF first, then MIDI SETTINGS (a folder) */
+#define FA_GL_MS 1u
+#define FA_GL_TUNE 2u
+#define FA_GL_TR 3u
+#define FA_GL_NP 4u
 #if BOARD_SMK37
-#define FA_GL_N 8u                                        /* GLOBAL's rows: the SMK-37 has PEDAL POLARITY (4) before FACTORY RESET */
-#define FA_GL_PED 4u
+#define FA_GL_N 9u                                        /* the SMK-37 has PEDAL POLARITY (5) before FACTORY RESET */
+#define FA_GL_PED 5u
+#define FA_GL_FR 6u
+#define FA_GL_SUP 7u
+#define FA_GL_ABT 8u
+#else
+#define FA_GL_N 8u
 #define FA_GL_FR 5u
 #define FA_GL_SUP 6u
 #define FA_GL_ABT 7u
-#else
-#define FA_GL_N 7u
-#define FA_GL_FR 4u
-#define FA_GL_SUP 5u
-#define FA_GL_ABT 6u
 #endif
-static uint8_t fa_gl_row;                                 /* GLOBAL (fa_gl 1): 0 MIDI SETTINGS, 1 TUNING, 2 TRANSPOSE, 3 NOTE PRIORITY,
-                                                           * 4 FACTORY RESET (fa_gl 8: its question), 5 SUPPORT, 6 ABOUT;
+#define FA_GL_Y(r) (56 + 15 * (r))                        /* the GLOBAL lines: 15 px apart, the last one above the hint line */
+static uint8_t fa_gl_row;                                 /* GLOBAL (fa_gl 1): 0 BLUETOOTH, 1 MIDI SETTINGS, 2 TUNING, 3 TRANSPOSE,
+                                                           * 4 NOTE PRIORITY, then (SMK-37) PEDAL POLARITY, FACTORY RESET (fa_gl 8:
+                                                           * its question), SUPPORT, ABOUT;
                                                            * MIDI SETTINGS (fa_gl 4): 0 MIDI IN, 1 CHANNEL, 2 MIDI CC, 3 CLOCK;
                                                            * on the SMK-37 (FA_MS_*): 0 MIDI OUT, 1 MIDI OUT CH, 2 MIDI IN CH, 3 MIDI IN CC,
                                                            * 4 MIDI CLOCK, 5 MIDI IN MONITOR (MIDI IN is always USB: its TRS jack is an OUT) */
@@ -1091,7 +1098,10 @@ static const char *const FA_OUT[3] = {"ALL", "USB", "TRS"};   /* MIDI OUT: smk_m
 static uint8_t fa_cc_i;                                   /* the control highlighted in MIDI CC */
 static uint8_t fa_cc[FA_NCC];                             /* its CC, 0 = none */
 static uint8_t fa_cfg_dirty;
-static const char *const FA_SRC[3] = {"USB", "MIDI", "ALL"};       /* fm_midi_src 0, 1, 3 (2 was Bluetooth: gone) */
+static const char *const FA_SRC[4] = {"USB", "MIDI", "BT", "ALL"}; /* fm_midi_src 0..3: BT is the BLE source (seq.c: heard while BLUETOOTH is ON) */
+#if !FELUCCA_BLE
+#define ble_set_on(on) ((void)(on))              /* no stack in this build: BLUETOOTH does nothing */
+#endif
 static const char *const FA_BEND[4] = {"+/-2", "+/-12", "+2/-12", "+2/-24"};
 static const char *const FA_PG_TAG[8] = {"CTRL", "OSC", "MIX", "FILT", "F.ENV", "A.ENV", "FX", "ARP"};
 /* the CC each control answers to out of the box: the usual ones where there is one (5 glide time, 7 volume, 71 emphasis,
@@ -1130,13 +1140,14 @@ static void fa_cfg_defaults(void)                         /* GLOBAL's settings a
     glo_tune_c = 0;
     glo_transpose = 0;
     memcpy(fa_cc, FA_CC0, sizeof fa_cc);
+    ble_set_on(fm_bt);                      /* BLUETOOTH OFF (the default, and FACTORY RESET) */
 }
 static void fa_cfg_load(void)
 {
     uint32_t i;
     if (*fa_cfg_byte(0) == 0xA7u && *fa_cfg_byte(1) == 0x52u) {   /* 0x52: the controls' layout with FILT. MOD (0x51: LP / HP; 0x50: MIXER's ninth) */
         uint32_t src = *fa_cfg_byte(2), ch = *fa_cfg_byte(3);
-        fm_midi_src = (uint8_t)(src == 0u || src == 1u ? src : 3u);   /* (2 was Bluetooth) */
+        fm_midi_src = (uint8_t)(src <= 2u ? src : 3u);   /* 0 USB, 1 MIDI, 2 BT (the BLE source; 3 ALL) */
         fm_midi_ch = (uint8_t)(ch > 16u ? 0u : ch);
         fm_bend_mode = (uint8_t)(*fa_cfg_byte(4u + FA_NCC) & 3u);
         {   uint32_t vb = *fa_cfg_byte(23u + FA_NCC);   /* VELOCITY SENS. as the last sound had it: 0xD0 | v; else OFF */
@@ -1167,7 +1178,10 @@ static void fa_cfg_load(void)
             glo_tune_c = FA_TUNE_C[fa_tune_hz - 410u];
         }
         /* (the FX settings are not read back: each factory patch carries its own, a saved one and the autosave theirs) */
-        fm_bt = 0;
+        {   uint32_t bb = *fa_cfg_byte(25u + FA_NCC);   /* BLUETOOTH: 0xB0 | 1 ON, 0 OFF; erased (0xFF): OFF */
+            fm_bt = (bb & 0xFEu) == 0xB0u ? (uint8_t)(bb & 1u) : 0u;
+        }
+        ble_set_on(fm_bt);                      /* the radio as the last setting had it (after the stack's boot) */
         for (i = 0; i < FA_NCC; i++) {
             uint32_t c = *fa_cfg_byte(4u + i);
             fa_cc[i] = (uint8_t)(fa_cc_valid(c) ? c : FA_CC0[i]);
@@ -1194,6 +1208,7 @@ static void fa_cfg_save(void)
     *fa_cfg_byte(19u + FA_NCC) = (uint8_t)(glo_transpose + 12);
     *fa_cfg_byte(20u + FA_NCC) = glo_note_prio;
     *fa_cfg_byte(17u + FA_NCC) = (uint8_t)(0xC0u | fa_clk);
+    *fa_cfg_byte(25u + FA_NCC) = (uint8_t)(0xB0u | (fm_bt & 1u));   /* BLUETOOTH */
 #if BOARD_SMK37
     *fa_cfg_byte(21u + FA_NCC) = (uint8_t)(0x80u | smk_out_mode);
     *fa_cfg_byte(22u + FA_NCC) = smk_out_ch;
@@ -1581,7 +1596,8 @@ static void fa_gl_dialog(void)
     }
     if (fa_gl == 1u) {
         fa_frame("GLOBAL");
-        fa_line(62, "MIDI SETTINGS", ">", fa_gl_row == 0u);
+        fa_line(FA_GL_Y(FA_GL_BT), "BLUETOOTH", fm_bt ? "ON" : "OFF", fa_gl_row == FA_GL_BT);
+        fa_line(FA_GL_Y(FA_GL_MS), "MIDI SETTINGS", ">", fa_gl_row == FA_GL_MS);
         {   char tn[12], tr[8];
             fmt_int(tn, fa_tune_hz);
             str_cpy(tn + str_len(tn), " HZ", 4);
@@ -1593,16 +1609,16 @@ static void fa_gl_dialog(void)
                 fmt_int(tr + 1, -glo_transpose);
             } else
                 str_cpy(tr, "0", 8);
-            fa_line(79, "TUNING", tn, fa_gl_row == 1u);
-            fa_line(96, "TRANSPOSE", tr, fa_gl_row == 2u);
+            fa_line(FA_GL_Y(FA_GL_TUNE), "TUNING", tn, fa_gl_row == FA_GL_TUNE);
+            fa_line(FA_GL_Y(FA_GL_TR), "TRANSPOSE", tr, fa_gl_row == FA_GL_TR);
         }
-        fa_line(113, "NOTE PRIORITY", glo_note_prio == 2u ? "HIGH" : glo_note_prio == 0u ? "LAST" : "LOW", fa_gl_row == 3u);
+        fa_line(FA_GL_Y(FA_GL_NP), "NOTE PRIORITY", glo_note_prio == 2u ? "HIGH" : glo_note_prio == 0u ? "LAST" : "LOW", fa_gl_row == FA_GL_NP);
 #if BOARD_SMK37
-        fa_line(62 + 17 * FA_GL_PED, "PEDAL POLARITY", sus_rev ? "REVERSE" : "NORMAL", fa_gl_row == FA_GL_PED);
+        fa_line(FA_GL_Y(FA_GL_PED), "PEDAL POLARITY", sus_rev ? "REVERSE" : "NORMAL", fa_gl_row == FA_GL_PED);
 #endif
-        fa_line(62 + 17 * FA_GL_FR, "FACTORY RESET", ">", fa_gl_row == FA_GL_FR);
-        fa_line(62 + 17 * FA_GL_SUP, "SUPPORT FMINI-1", ">", fa_gl_row == FA_GL_SUP);
-        fa_line(62 + 17 * FA_GL_ABT, "ABOUT", ">", fa_gl_row == FA_GL_ABT);
+        fa_line(FA_GL_Y(FA_GL_FR), "FACTORY RESET", ">", fa_gl_row == FA_GL_FR);
+        fa_line(FA_GL_Y(FA_GL_SUP), "SUPPORT FMINI-1", ">", fa_gl_row == FA_GL_SUP);
+        fa_line(FA_GL_Y(FA_GL_ABT), "ABOUT", ">", fa_gl_row == FA_GL_ABT);
         fa_ctext(120, 199, &AF_S, FA_SEL "  " FA_ALG "  " FA_GLO "=BACK", FA_MU);
     } else if (fa_gl == 4u) {                             /* MIDI SETTINGS: the MIDI options, one folder down */
         fa_frame("MIDI SETTINGS");
@@ -1619,7 +1635,7 @@ static void fa_gl_dialog(void)
         fa_line(130, "MIDI CLOCK", FA_CLK[fa_clk], fa_gl_row == 4u);
         fa_line(147, "MIDI IN MONITOR", ">", fa_gl_row == 5u);
 #else
-        fa_line(62, "MIDI IN", FA_SRC[fm_midi_src == 3u ? 2u : fm_midi_src & 1u], fa_gl_row == 0u);
+        fa_line(62, "MIDI IN", FA_SRC[fm_midi_src & 3u], fa_gl_row == 0u);
         if (fm_midi_ch)
             fmt_int(b, fm_midi_ch);
         else
@@ -2419,7 +2435,7 @@ static void fa_buttons(uint32_t pressed)
         } else if (fa_gl == 2u)
             fa_gl = 4u;                                    /* MIDI CC -> MIDI SETTINGS (its row kept) */
         else if (fa_gl == 4u || fa_gl == 3u) {             /* MIDI SETTINGS / ABOUT -> GLOBAL */
-            fa_gl_row = fa_gl == 3u ? FA_GL_ABT : 0u;
+            fa_gl_row = fa_gl == 3u ? FA_GL_ABT : FA_GL_MS;
             fa_gl = 1;
         } else
             fa_gl_close();
@@ -2934,18 +2950,22 @@ static void fa_input(void)
             if ((s = panel_enc(EN_SELECT)) != 0)
                 fa_gl_row = (uint8_t)((fa_gl_row + FA_GL_N + (s > 0 ? 1u : FA_GL_N - 1u)) % FA_GL_N);
             if ((s = panel_enc(EN_ALGO)) != 0) {
-                if (fa_gl_row == 0u) {
+                if (fa_gl_row == FA_GL_BT) {               /* BLUETOOTH: ON / OFF (advertising and the link) */
+                    fm_bt ^= 1u;
+                    ble_set_on(fm_bt);
+                    fa_cfg_dirty = 1;
+                } else if (fa_gl_row == FA_GL_MS) {
                     fa_gl = 4u;                            /* MIDI SETTINGS: its first line */
                     fa_gl_row = 0u;
-                } else if (fa_gl_row == 1u) {               /* TUNING: 410 .. 470 Hz, 1 Hz a click */
+                } else if (fa_gl_row == FA_GL_TUNE) {       /* TUNING: 410 .. 470 Hz, 1 Hz a click */
                     fa_tune_hz = (uint16_t)clamp((int32_t)fa_tune_hz + (s > 0 ? 1 : -1), 410, 470);
                     glo_tune_c = FA_TUNE_C[fa_tune_hz - 410u];
                     fa_cfg_dirty = 1;
-                } else if (fa_gl_row == 2u) {               /* TRANSPOSE: -12 .. +12 semitones */
+                } else if (fa_gl_row == FA_GL_TR) {         /* TRANSPOSE: -12 .. +12 semitones */
                     glo_transpose = clamp(glo_transpose + (s > 0 ? 1 : -1), -12, 12);
                     panic_req |= 1u;                       /* the notes held now sound elsewhere: none may hang */
                     fa_cfg_dirty = 1;
-                } else if (fa_gl_row == 3u) {               /* NOTE PRIORITY: LOW, HIGH, LAST (the order of the list) */
+                } else if (fa_gl_row == FA_GL_NP) {         /* NOTE PRIORITY: LOW, HIGH, LAST (the order of the list) */
                     static const uint8_t NP[3] = {1, 2, 0};
                     uint32_t k2 = glo_note_prio == 2u ? 1u : glo_note_prio == 0u ? 2u : 0u;
                     k2 = (uint32_t)((k2 + 3u + (s > 0 ? 1u : 2u)) % 3u);
@@ -2986,9 +3006,8 @@ static void fa_input(void)
                 } else
 #else
                 if (fa_gl_row == 0u) {
-                    static const uint8_t SRC[3] = {0, 1, 3};
-                    int32_t d = (fm_midi_src == 3u ? 2 : (int32_t)(fm_midi_src & 1u)) + (s > 0 ? 1 : -1);
-                    fm_midi_src = SRC[clamp(d, 0, 2)];
+                    int32_t d = (int32_t)(fm_midi_src & 3u) + (s > 0 ? 1 : -1);
+                    fm_midi_src = (uint8_t)clamp(d, 0, 3);     /* USB, MIDI, BT, ALL */
                     panic_req |= 1u;                       /* a note of the source left must not hang */
                     fa_cfg_dirty = 1;
                 } else if (fa_gl_row == 1u) {

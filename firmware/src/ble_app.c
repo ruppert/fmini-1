@@ -15,11 +15,20 @@
 /* the random static address (its two top bits are 11, as the spec wants): fixed, so the name FM1-XXXX is stable */
 static const uint8_t BLE_ADDR[6] = {0x31, 0x4D, 0x46, 0x00, 0x00, 0xC0};
 
-/* boot: the stack's address, then advertising (ble_init before the driver's interrupts are on, ble/ble.h) */
+/* boot: the stack's address (ble_init before the driver's interrupts are on, ble/ble.h). Advertising is not on yet:
+ * fa_cfg_load sets it from GLOBAL > BLUETOOTH (ble_set_on) */
+static uint8_t ble_up;                  /* ble_init has run: before it, ble_set_on does nothing */
 static void ble_boot(void)
 {
     ble_init(BLE_ADDR, 1);
-    ble_enable(1);
+    ble_up = 1;
+}
+
+/* GLOBAL > BLUETOOTH: advertising and the link on (1) or off (0; a central connected is let go) */
+static void ble_set_on(uint8_t on)
+{
+    if (ble_up)
+        ble_enable(on ? 1 : 0);
 }
 
 /* ---- the four MIDI hooks (BLE interrupts' context: single producer per ring) ---- */
