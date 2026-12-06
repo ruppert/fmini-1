@@ -41,3 +41,12 @@ genkigenki's (M. Geisler), from [genkigenki/Felucca](https://github.com/genkigen
 The SMK-37 browser emulator's panel (web/emu/smk/index.html: the keyboard's drawing, its finishes and controls) is adapted from
 the simulator of [Felucca SMK](https://github.com/ChanceTheMaker/felucca-smk) by Chance Roth
 ([ChanceTheMaker](https://github.com/ChanceTheMaker)), GPL-3.0; here it runs FMini-1 (web/emu/felucca_web.c built with BOARD_SMK37).
+
+## Bluetooth MIDI (feat/ble-midi)
+
+The BLE-MIDI peripheral in firmware/ble/ is adapted from [fm1-base](https://github.com/charlesvestal/fm1-base) by
+[charlesvestal](https://github.com/charlesvestal) (its BLE files are GPL-3.0-only OR MPL-2.0; the base is MPL-2.0), and the
+baseband driver and the bring-up in firmware/hal/fm1_ble*.h follow [optimist](https://github.com/w0ts/optimist) by
+[w0ts](https://github.com/w0ts) (GPL-3.0-only). The radio start-up values in firmware/hal/ble_rf_tables_v15.h are captured from
+M-VAVE's FM-1 V15 firmware and published under Apache-2.0 in [m-vave/fm1_open](https://github.com/m-vave/fm1_open)
+(Zhuhai Shengke / M-VAVE, with JieLi's radio start-up code; see the file's header).

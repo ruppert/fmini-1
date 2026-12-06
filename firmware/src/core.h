@@ -40,8 +40,16 @@ extern uint8_t glo_note_prio;
 #define FELUCCA_FM4 0            /* the DIGITAL engine (eng_digital.c, four-operator FM): kept in the tree, not built
                                   * by default; replaced by FM6, its sounds convert (fm4_convert.c) */
 #endif
+#ifndef FELUCCA_BLE
+#define FELUCCA_BLE 0            /* feat/ble-midi: the BLE-MIDI peripheral in the build (firmware/ble/, src/ble_app.c).
+                                  * 0 (here): none, as on main. 1 fits 435 KB of flash but is over the 4 KB RAM reserve
+                                  * (2.5 KB free); untested on a real FM-1 */
+#endif
+#ifndef FELUCCA_BLE_DIAG
+#define FELUCCA_BLE_DIAG 0       /* the stack's diagnostic rings and counters (ble/ble_diag.h): 2.4 KB of RAM, off here */
+#endif
 #ifndef FELUCCA_CPU2
-#define FELUCCA_CPU2 1           /* the second core (src/felucca.c): 1 = built in, MENU > 2ND CORE ON lets it render
+#define FELUCCA_CPU2 1         /* the second core (src/felucca.c): 1 = built in, MENU > 2ND CORE ON lets it render
                                   * some parts; 0 = none of it */
 #endif
 #define C1_NP (FELUCCA_CPU2 ? NPART : 1)   /* the copies of the state a part's render writes that parts shared before the

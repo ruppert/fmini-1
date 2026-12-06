@@ -486,7 +486,9 @@ BLE_API void ble_ll_disconnect(uint8_t reason)
 }
 
 #if BLE_CENTRAL
+#if BLE_CENTRAL
 #include "ble_ll_central.c"          /* scanning, initiating, the master's procedures */
+#endif
 #endif
 
 /* -------------------------------------------------------------------------------- control procedures --- */

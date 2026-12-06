@@ -318,6 +318,9 @@ static void fm1_main(void)
 #if FELUCCA_UART
     uart_midi_init();
 #endif
+#if FELUCCA_BLE
+    ble_boot();                               /* the BLE-MIDI peripheral: advertising from now (ble_app.c) */
+#endif
 #if BOARD_SMK37
     smk_trs_init();                           /* the TRS jack: MIDI OUT (UART1 TX on PC7) */
 #endif

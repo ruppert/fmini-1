@@ -164,7 +164,9 @@ static void smp_own_irk(uint8_t irk[16])
 }
 
 #if BLE_CEN_PAIR
+#if BLE_CEN_PAIR
 #include "ble_smp_init.c"                       /* the initiator (the master of the link) */
+#endif
 #endif
 
 static void smp_pair_req(const uint8_t *p)

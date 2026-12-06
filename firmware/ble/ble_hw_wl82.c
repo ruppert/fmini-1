@@ -35,6 +35,7 @@
  * (470 packets, no desync); and the slot clock read through columns 0 / 14 steps backwards, so the link layer's timers
  * run on TIMER4 (ble_hw_time_us). TX follows the vendor's contract, HW §8.2 (bit0 = 1 empty; see hw_tx_service). */
 #include "ble_hw.h"
+#include "ble_util.h"                  /* ble_eq (the central's scan and link code) */
 #include "ble_vm.h"                     /* the stored trims rf_init takes (ble_vm.c) */
 #include "ble_diag.h"                   /* console blell: counters only, no behaviour */
 #include "fm1_ble.h"
@@ -491,7 +492,9 @@ BLE_API void ble_hw_adv_stop(void)
 }
 
 #if BLE_CENTRAL
+#if BLE_CENTRAL
 #include "ble_hw_wl82_central.c"      /* scanning, initiating, the master's set-up (HW §21) */
+#endif
 #endif
 
 /* ----------------------------------------------------------------------------------------- connection --- */

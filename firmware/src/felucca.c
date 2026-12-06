@@ -112,6 +112,20 @@
 #if FELUCCA_UART
 #include "midi_uart.c"
 #endif
+#if FELUCCA_BLE                  /* the BLE-MIDI peripheral (route C, firmware/ble/; BLE_CENTRAL 0: no central role) */
+#include "../ble/ble_prim.c"
+#include "../ble/ble_aes.c"
+#include "../ble/ble_midi.c"
+#include "../ble/ble_ll.c"
+#include "../ble/ble_smp.c"
+#include "../ble/ble_host.c"
+#include "../ble/ble_att.c"
+#include "../ble/ble_store.c"
+#include "../ble/ble_time.c"
+#include "../ble/ble_vm.c"
+#include "../ble/ble_hw_wl82.c"
+#include "ble_app.c"             /* the MIDI hooks and the boot call */
+#endif
 #include "song_chain.c"
 #include "seq.c"
 #include "audio.c"
